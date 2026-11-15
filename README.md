@@ -2,7 +2,7 @@
 
 **Keyboard shortcuts for an external display and hardware brightness on Apple Silicon Macs.**
 
-Brighty disconnects and restores an external display, restores display positions, and switches brightness between 50% and 100%. Run it from Terminal or the built-in macOS Shortcuts app. No background service, pip dependencies, or paid apps are required.
+Brighty disconnects and restores an external display, restores display positions, and switches brightness between 50% and 100%. Run it from Terminal, the built-in macOS Shortcuts app, or an optional free SwiftBar menu bar item. No background service of its own, pip dependencies, or paid apps are required.
 
 | Action | Suggested shortcut |
 | --- | --- |
@@ -69,6 +69,7 @@ Commands accept `--id UUID` to select a display. First test separate `off` and `
 
 ```sh
 python3 brightness.py status  # JSON: main display and brightness in the range 0…1
+python3 brightness.py level   # JSON: main display and its brightness only; no DDC when the MacBook is main
 python3 brightness.py half    # set available displays to 50%
 python3 brightness.py max     # set available displays to 100%
 python3 brightness.py toggle  # choose the opposite target using the main display
@@ -110,6 +111,20 @@ export PATH="/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 macOS enables Quick Action / Services Menu when a keyboard shortcut is assigned. Check for conflicts on your machine and test the first execution using Run. macOS may request access to the script's folder, such as Documents. To change the shortcut, select Run with and enter a new combination; clear it with Delete/Backspace to remove it. Deleting the shortcut does not delete the project. Update absolute paths in the actions after moving your checkout.
 
 The scripts run directly from your checkout. Updating those files updates your local installation immediately; no build or reinstall step is required. Keep the same checkout path to preserve existing shortcut actions.
+
+## Optional menu bar item (SwiftBar)
+
+[SwiftBar](https://github.com/swiftbar/SwiftBar) can show the main display's brightness in the menu bar as a sun icon with a percentage (for example ☀ 50%). Clicking it runs the same `brightness.py toggle` as **⌃⌥⌘B**, including the notification and the log entry. The item refreshes every 5 seconds and immediately after a click.
+
+```sh
+brew install --cask swiftbar
+mkdir -p "$HOME/Library/Application Support/SwiftBar/Plugins"
+ln -sf "/absolute/path/to/brighty/swiftbar/brighty.5s.py" "$HOME/Library/Application Support/SwiftBar/Plugins/brighty.5s.py"
+defaults write com.ameba.SwiftBar PluginDirectory -string "$HOME/Library/Application Support/SwiftBar/Plugins"
+open -a SwiftBar
+```
+
+Use a dedicated plugin folder: SwiftBar runs every executable in it. The plugin follows its symlink back to the checkout, so updating the checkout updates the menu bar item. With the MacBook as main display, a refresh only reads its brightness and never sends DDC requests to the external monitor; with the external monitor as main display, it reads DDC under the shared brightness lock. The tooltip explains a dash (–) shown instead of a percentage. To remove the item, delete the symlink; uninstall SwiftBar with `brew uninstall --cask swiftbar`.
 
 ## Recovery and troubleshooting
 
@@ -165,7 +180,7 @@ The last command may enable other disabled displays. It is not intended for ordi
 python3 -m unittest discover -v
 ```
 
-**55 tests** use fake devices and do not change real displays. They require neither Homebrew utilities nor macOS frameworks and can run on Linux or macOS. GitHub Actions runs these checks on Python 3.10 and 3.14. Real hardware checks are separate and require explicit authorization.
+**61 tests** use fake devices and do not change real displays. They require neither Homebrew utilities nor macOS frameworks and can run on Linux or macOS. GitHub Actions runs these checks on Python 3.10 and 3.14. Real hardware checks are separate and require explicit authorization.
 
 - [Architecture and invariants](ARCHITECTURE.md)
 - [Contributing and adapting to another Mac](CONTRIBUTING.md)
@@ -175,4 +190,4 @@ python3 -m unittest discover -v
 
 ## License and dependencies
 
-[MIT](LICENSE). External tools are installed separately under their own licenses: [displayplacer](https://github.com/jakehilborn/displayplacer), [m1ddc](https://github.com/waydabber/m1ddc). Their source code is not bundled in this repository.
+[MIT](LICENSE). External tools are installed separately under their own licenses: [displayplacer](https://github.com/jakehilborn/displayplacer), [m1ddc](https://github.com/waydabber/m1ddc), and optionally [SwiftBar](https://github.com/swiftbar/SwiftBar). Their source code is not bundled in this repository.

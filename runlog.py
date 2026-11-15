@@ -10,7 +10,7 @@ from typing import NamedTuple
 LOG = Path(__file__).resolve().with_name('.brighty.log')
 LIMIT = 256 * 1024
 # Diagnostics run from Terminal; they print but do not raise a notification.
-QUIET_ACTIONS = {'list', 'status'}
+QUIET_ACTIONS = {'list', 'status', 'level'}
 
 
 class Report(NamedTuple):

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Optional SwiftBar menu bar item — 2026-11-15
+
+- Added `swiftbar/brighty.5s.py`: a SwiftBar plugin showing the main display's brightness as a sun icon with a percentage. A click runs the same `brightness.py toggle` as the brightness shortcut and refreshes the item.
+- Added `brightness.py level` and `main_level()`, which read only the main display and never open DDC when the MacBook is main. `level` does not notify.
+- 61 unit tests. On hardware, the menu bar item was confirmed by eye and clicks toggled the MacBook between 50% and 100% with the external display disconnected; a click with the external display connected has not been observed yet.
+
 ### Notifications and remaining intermittent errors — 2026-11-13
 
 - Every display or brightness change now raises a short macOS notification (for example "Brightness 50%: LG 50%, MacBook 50%" or "External display on"), and every failure raises a "Brighty error" notification with the error text. `list` and `status` stay silent; `BRIGHTY_NOTIFY=0` disables notifications.

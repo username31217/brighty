@@ -28,6 +28,8 @@ Normal operation requires neither root nor sudo. A restricted sandbox may not se
 | `test_brightness.py` | 19 tests for one/two displays, post-on synchronization, thresholds, validation, rollback, DDC scaling, DDC retries, and garbage DDC values |
 | `runlog.py` | Shared CLI wrapper: prints the result, raises a macOS notification, appends the outcome to `.brighty.log`, and exits nonzero on failure |
 | `test_runlog.py` | 9 tests for run logging, notifications, exit codes, identifier omission, and trimming |
+| `swiftbar/brighty.5s.py` | Optional SwiftBar plugin: main-display brightness in the menu bar; a click runs `brightness.py toggle` |
+| `test_swiftbar.py` | 6 tests for plugin rendering, click action, failure rendering, and DDC-free main-level reads |
 | `.brighty-state.json` | External UUID, last numeric ID, disabled flag, coordinates by UUID, and pending-restoration flag |
 | `.brighty.log` | Local run log: one line per CLI run with duration and outcome; trimmed above 256 KiB; `list` output is not recorded |
 | `.brightness.lock` | Empty `flock` file; stores no brightness. The OS releases the lock when the process exits |
@@ -68,6 +70,8 @@ Synchronization means the same fraction of each hardware control range, not cali
 Two Shortcuts actions: **Toggle Monitor** (⌃⌥⌘M) and **Toggle Brightness** (⌃⌥⌘B). Each sets PATH to include `/opt/homebrew/bin` and runs the corresponding Python file with toggle. Assigning the key combination enables Quick Action / Services Menu.
 
 Use the supported Shortcuts interface, not direct system-plist edits. Check conflicts and create actions with machine-specific absolute paths on each Mac. The Shortcuts library, its UUIDs, and service registrations are not included in a checkout.
+
+An optional SwiftBar menu bar item comes from `swiftbar/brighty.5s.py`, symlinked into a dedicated SwiftBar plugin folder. SwiftBar is a separate third-party app that reruns the plugin every 5 seconds; Brighty itself still has no daemon. The plugin imports `brightness.main_level()` directly rather than running the CLI, so refreshes do not fill `.brighty.log` or raise notifications. `main_level()` reads only the main display: a MacBook main display costs one DisplayServices read without DDC; an external main display is read under the nonblocking brightness lock with the usual validation. The header line carries a `bash=` action, so a click runs the plugin with `toggle`, which execs `brightness.py toggle` with Homebrew on PATH; any read failure still renders a clickable dash with the error in the tooltip.
 
 Scripts execute directly from the checkout: editing/updating files updates the local installation immediately. After moving the checkout, update shortcut paths. Deleting a shortcut does not delete the code. After removing the brightness shortcut, m1ddc may be kept or separately removed using `brew uninstall m1ddc` if no other tools need it.
 

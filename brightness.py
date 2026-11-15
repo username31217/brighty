@@ -174,16 +174,35 @@ def available_screens():
     return [s for s in screens if cg.CGDisplayIsOnline(s['system_id'])]
 
 
-def connect():
-    screens = available_screens()
-    devices = devices_for_screens(screens)
+def main_screen(screens):
     cg = C.CDLL(ctypes.util.find_library('ApplicationServices'))
     cg.CGMainDisplayID.restype = C.c_uint32
     main_id = cg.CGMainDisplayID()
     main = next((s for s in screens if s['system_id'] == main_id), None)
     if main is None:
         raise RuntimeError('Could not identify the main macOS display.')
-    return devices, 'MacBook' if main['builtin'] else 'LG'
+    return main
+
+
+def connect():
+    screens = available_screens()
+    devices = devices_for_screens(screens)
+    return devices, 'MacBook' if main_screen(screens)['builtin'] else 'LG'
+
+
+def main_level():
+    """Brightness that toggle decides from; DDC is opened only if LG is main.
+
+    Used by the frequently refreshed menu bar plugin, so a MacBook main display
+    costs one DisplayServices read and never touches the external monitor.
+    """
+    screens = available_screens()
+    main = main_screen(screens)
+    if main['builtin']:
+        return 'MacBook', Builtin(main['system_id']).get()
+    with brightness_lock():
+        devices, name = connect()
+        return name, devices[name].get()
 
 
 @contextmanager
@@ -223,9 +242,12 @@ def sync_external(target=None):
 
 def main():
     parser = argparse.ArgumentParser(description='Hardware display brightness: 50% ↔ 100%.')
-    parser.add_argument('action', choices=['status', 'half', 'max', 'toggle', 'sync'])
+    parser.add_argument('action', choices=['status', 'level', 'half', 'max', 'toggle', 'sync'])
     args = parser.parse_args()
     from runlog import Report
+    if args.action == 'level':
+        name, level = main_level()
+        return json.dumps({'main': name, 'level': level})
     if args.action == 'sync':
         text = sync_external().strip()
         return Report(text, 'Brightness synchronized', text)
