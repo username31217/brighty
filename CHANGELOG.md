@@ -2,9 +2,15 @@
 
 ## Unreleased
 
+### One Brighty menu bar item instead of SwiftBar — 2026-11-15
+
+- The optional Brighty app (`app/`, formerly `notifier/`) now also provides a single square menu bar item: one monitor, or a stack of two while the external display is on, with the brightness percentage on the front screen. Left click runs `brightness.py toggle`; right click runs `brighty.py toggle`; Option-click offers Quit. SwiftBar cannot run an action on right click, so the SwiftBar plugins were removed.
+- Added `app/login-item.sh` to start the menu bar item at login through a per-user LaunchAgent.
+- 59 unit tests (the SwiftBar plugin tests were removed with the plugins). On hardware, the icon was confirmed by eye, and left and right clicks toggled brightness and the external display.
+
 ### Brighty app icon in notifications — 2026-11-15
 
-- Added an optional notifier app (`notifier/`): a background-only Swift app built locally with `notifier/build.sh` that posts notifications under the Brighty name and icon. Without it, or when notifications are not allowed, notifications fall back to `osascript`.
+- Added an optional notifier app: a background-only Swift app built locally that posts notifications under the Brighty name and icon. Without it, or when notifications are not allowed, notifications fall back to `osascript`.
 - Added a grayscale app icon drawn with the standard library: two stacked monitors, the light front one with a dark sun, on a dark gradient.
 - 68 unit tests. On hardware, notifications through the built app appeared with the new icon once Brighty was allowed in System Settings → Notifications.
 

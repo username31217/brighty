@@ -8,8 +8,8 @@ import time
 from typing import NamedTuple
 
 LOG = Path(__file__).resolve().with_name('.brighty.log')
-# Optional app built by notifier/build.sh: notifications then carry the Brighty name and icon.
-NOTIFIER = Path(__file__).resolve().parent / 'notifier' / 'build' / 'Brighty.app' / 'Contents' / 'MacOS' / 'Brighty'
+# Optional app built by app/build.sh: notifications then carry the Brighty name and icon.
+NOTIFIER = Path(__file__).resolve().parent / 'app' / 'build' / 'Brighty.app' / 'Contents' / 'MacOS' / 'Brighty'
 LIMIT = 256 * 1024
 # Diagnostics run from Terminal; they print but do not raise a notification.
 QUIET_ACTIONS = {'list', 'status', 'level'}

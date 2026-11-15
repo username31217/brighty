@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Build the optional Brighty notifier app into notifier/build/Brighty.app.
+# Build the optional Brighty app (menu bar item and notifications) into app/build/Brighty.app.
 # Requires Xcode or the Command Line Tools (swiftc, iconutil, sips, codesign).
 set -euo pipefail
 

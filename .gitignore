@@ -28,5 +28,5 @@ dist/
 *.swo
 *.log
 
-# Locally built notifier app
-notifier/build/
+# Locally built Brighty app
+app/build/

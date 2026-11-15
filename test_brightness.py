@@ -1,8 +1,9 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import subprocess
 from contextlib import nullcontext
 
+import brightness
 from brightness import apply, target_level, External, devices_for_screens, sync_external, SYNC_ATTEMPTS
 
 BUILTIN = dict(id='internal', system_id=1, builtin=True, external=False)
@@ -164,6 +165,31 @@ class BrightnessTests(unittest.TestCase):
         with patch.object(device, 'command', return_value=8224), patch('brightness.time.sleep'):
             with self.assertRaisesRegex(RuntimeError, r'out-of-range brightness values \[8224'):
                 device.get()
+
+
+BUILTIN_SCREEN = dict(BUILTIN, enabled=True)
+LG_SCREEN = dict(LG, enabled=True)
+
+
+class MainLevelTests(unittest.TestCase):
+    def test_macbook_main_never_opens_ddc(self):
+        with patch('brightness.available_screens', return_value=[BUILTIN_SCREEN, LG_SCREEN]), \
+             patch('brightness.main_screen', return_value=BUILTIN_SCREEN), \
+             patch('brightness.Builtin') as builtin, patch('brightness.External') as external:
+            builtin.return_value.get.return_value = 0.5
+            self.assertEqual(brightness.main_level(), ('MacBook', 0.5))
+        external.assert_not_called()
+
+    def test_external_main_reads_lg_under_lock(self):
+        lg = Mock()
+        lg.get.return_value = 1.0
+        with patch('brightness.available_screens', return_value=[BUILTIN_SCREEN, LG_SCREEN]), \
+             patch('brightness.main_screen', return_value=LG_SCREEN), \
+             patch('brightness.brightness_lock', return_value=nullcontext()) as lock, \
+             patch('brightness.connect', return_value=({'LG': lg}, 'LG')):
+            self.assertEqual(brightness.main_level(), ('LG', 1.0))
+        lock.assert_called_once_with()
+
 
 if __name__ == '__main__':
     unittest.main()

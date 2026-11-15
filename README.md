@@ -2,7 +2,7 @@
 
 **Keyboard shortcuts for an external display and hardware brightness on Apple Silicon Macs.**
 
-Brighty disconnects and restores an external display, restores display positions, and switches brightness between 50% and 100%. Run it from Terminal, the built-in macOS Shortcuts app, or optional free SwiftBar menu bar items. No background service of its own, pip dependencies, or paid apps are required.
+Brighty disconnects and restores an external display, restores display positions, and switches brightness between 50% and 100%. Run it from Terminal, the built-in macOS Shortcuts app, or an optional menu bar item. No pip dependencies or paid apps are required, and display control needs no background service.
 
 | Action | Suggested shortcut |
 | --- | --- |
@@ -112,28 +112,32 @@ macOS enables Quick Action / Services Menu when a keyboard shortcut is assigned.
 
 The scripts run directly from your checkout. Updating those files updates your local installation immediately; no build or reinstall step is required. Keep the same checkout path to preserve existing shortcut actions.
 
-## Optional menu bar items (SwiftBar)
+## Optional Brighty app: menu bar item and notifications
 
-[SwiftBar](https://github.com/swiftbar/SwiftBar) can show two square menu bar items, each the size of the Wi-Fi icon:
+The optional Brighty app, built locally from `app/`, adds one square menu bar item and shows notifications under the Brighty name and icon.
 
-| Item | Shows | Click |
-| --- | --- | --- |
-| `swiftbar/brightness.5s.py` | The upper half of a sun above the main display's brightness percentage (100, 50, …) | Same as **⌃⌥⌘B**: `brightness.py toggle` |
-| `swiftbar/displays.5s.py` | One rounded monitor on a stand while only the MacBook screen is active; a stack of two monitors while the external display is on | Same as **⌃⌥⌘M**: `brighty.py toggle` |
+| Menu bar icon | Meaning |
+| --- | --- |
+| One monitor with a number | Only the MacBook screen is active; the number is the main display's brightness |
+| Two stacked monitors, number on the front one | The external display is on |
+| A dash instead of the number | Brightness could not be read |
 
-Clicks run the same commands as the keyboard shortcuts, including notifications and log entries. Both items refresh every 5 seconds and immediately after a click.
+| Click | Action |
+| --- | --- |
+| Left click | Same as **⌃⌥⌘B**: `brightness.py toggle` (50% ↔ 100%) |
+| Right click | Same as **⌃⌥⌘M**: `brighty.py toggle` (external display off/on) |
+| Option-click | Menu with **Quit Brighty** |
+
+Build it and start it at login (requires Xcode or the Command Line Tools):
 
 ```sh
-brew install --cask swiftbar
-PLUGINS="$HOME/Library/Application Support/SwiftBar/Plugins"
-mkdir -p "$PLUGINS"
-ln -sf "/absolute/path/to/brighty/swiftbar/brightness.5s.py" "$PLUGINS/brightness.5s.py"
-ln -sf "/absolute/path/to/brighty/swiftbar/displays.5s.py" "$PLUGINS/displays.5s.py"
-defaults write com.ameba.SwiftBar PluginDirectory -string "$PLUGINS"
-open -a SwiftBar
+./app/build.sh
+./app/login-item.sh install
 ```
 
-Use a dedicated plugin folder: SwiftBar runs every executable in it, so link only the two plugins, not `menubar.py`. The plugins follow their symlinks back to the checkout, so updating the checkout updates the menu bar. Refreshing only reads state: the brightness item never sends DDC requests while the MacBook is the main display (with the external monitor as main display, it reads DDC under the shared brightness lock), and the display item only runs displayplacer discovery. A dash under the sun or a display with a warning sign means the state could not be read; the tooltip shows why, and clicking still works. Enable SwiftBar's Launch at Login setting to keep the items after a restart. To remove an item, delete its symlink; uninstall SwiftBar with `brew uninstall --cask swiftbar`.
+The first notification makes macOS ask whether Brighty may send notifications; allow it, or enable Brighty later in System Settings → Notifications. Until then, notifications fall back to `osascript` with the Script Editor icon. Remove the login item and stop the menu bar item with `./app/login-item.sh remove`.
+
+The app reads state itself and never changes displays directly: every click runs the same Python command as the keyboard shortcut, with its locks, verification, notification, and log entry. It refreshes every 2 seconds, after every click, and whenever macOS reports a display change. With the MacBook as main display, a refresh is one local brightness read without DDC; with the external monitor as main display, it runs `brightness.py level`. The app is built into the ignored `app/build/` folder and runs from the checkout, so keep the checkout path or rerun both commands after moving it. Rebuild after changing `app/Brighty.swift` or `app/make_icon.py`.
 
 ## Recovery and troubleshooting
 
@@ -147,14 +151,7 @@ python3 brighty.py on
 
 Every display or brightness change raises a macOS notification describing what happened, for example **Brightness 50%** — "LG 50%, MacBook 50%", **External display on** — "Layout restored. LG brightness set to 50.0% to match the MacBook.", or **External display off**. Failures raise a **Brighty error** notification with the error text; when started from Shortcuts, Shortcuts also shows its own script-error notification. Read-only `list`, `status`, and `level` do not notify. Set `BRIGHTY_NOTIFY=0` to disable notifications, for example in scripts.
 
-By default notifications are sent through `osascript` and show the Script Editor icon. To show them under the Brighty name and icon, build the optional notifier app once (requires Xcode or the Command Line Tools):
-
-```sh
-./notifier/build.sh
-open -g notifier/build/Brighty.app --args "Brighty" "" "Notifications are set up."
-```
-
-macOS then asks whether Brighty may send notifications; allow it, or enable Brighty later in System Settings → Notifications. The app is built into the ignored `notifier/build/` folder, has no Dock icon, and only posts one notification per run. If it is missing or not allowed, Brighty falls back to `osascript`. Rebuild it after changing `notifier/make_icon.py`.
+Notifications are sent through the optional Brighty app when it is built and allowed, so they carry the Brighty name and icon; otherwise through `osascript`.
 
 Every run of `brighty.py`, `brightness.py`, and `recover_display.py` appends one line with its outcome and duration to `.brighty.log` next to the scripts. The file is ignored by Git, trimmed automatically, and omits `list` output. Use it to see why a keyboard shortcut failed:
 
@@ -198,7 +195,7 @@ The last command may enable other disabled displays. It is not intended for ordi
 python3 -m unittest discover -v
 ```
 
-**68 tests** use fake devices and do not change real displays. They require neither Homebrew utilities nor macOS frameworks and can run on Linux or macOS. GitHub Actions runs these checks on Python 3.10 and 3.14. Real hardware checks are separate and require explicit authorization.
+**59 tests** use fake devices and do not change real displays. They require neither Homebrew utilities nor macOS frameworks and can run on Linux or macOS. GitHub Actions runs these checks on Python 3.10 and 3.14. Real hardware checks are separate and require explicit authorization.
 
 - [Architecture and invariants](ARCHITECTURE.md)
 - [Contributing and adapting to another Mac](CONTRIBUTING.md)
@@ -208,4 +205,4 @@ python3 -m unittest discover -v
 
 ## License and dependencies
 
-[MIT](LICENSE). External tools are installed separately under their own licenses: [displayplacer](https://github.com/jakehilborn/displayplacer), [m1ddc](https://github.com/waydabber/m1ddc), and optionally [SwiftBar](https://github.com/swiftbar/SwiftBar). Their source code is not bundled in this repository.
+[MIT](LICENSE). External tools are installed separately under their own licenses: [displayplacer](https://github.com/jakehilborn/displayplacer), [m1ddc](https://github.com/waydabber/m1ddc). Their source code is not bundled in this repository.

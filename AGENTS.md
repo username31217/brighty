@@ -17,13 +17,13 @@ Run safe verification with `python3 -m unittest discover -v` and `git diff --che
 - Brightness must work for the MacBook alone without opening a DDC adapter. Unknown external displays must fail before changes.
 - After on and layout restoration, copy the MacBook's live brightness to the external display without toggling or changing the MacBook. Keep on idempotent for connection state and retryable for brightness sync failures.
 - Read the DDC maximum; do not hardcode a 100-point scale. Keep verification, best-effort rollback, bounded retries/timeouts, and the shared brightness lock.
-- Do not add a daemon, software dimming, or change auto-brightness/HDR settings implicitly.
+- Do not add a daemon, software dimming, or change auto-brightness/HDR settings implicitly. The optional menu bar app only reads state and runs the Python CLI on clicks; keep every display or brightness change in the CLI.
 
 ## Hardware and privacy
 
 Do not run off/on/toggle/half/max/sync or recovery --apply without authorization to affect the user's displays. Never leave a display disconnected after a hardware test that disconnected it. Preserve the starting layout and record exactly what was verified. Read-only list/status are diagnostics, but their output contains machine identifiers: do not publish raw output.
 
-Never stage .brighty-state.json, .brighty-state.tmp, .brightness.lock, .brighty.log, notifier/build/, .local-notes/, caches, credentials, or personal system settings. Do not commit real display UUIDs, serials, or absolute home-directory paths in docs or fixtures. Do not remove ignored local state while preparing a release.
+Never stage .brighty-state.json, .brighty-state.tmp, .brightness.lock, .brighty.log, app/build/, .local-notes/, caches, credentials, or personal system settings. Do not commit real display UUIDs, serials, or absolute home-directory paths in docs or fixtures. Do not remove ignored local state while preparing a release.
 
 ## Scope and handoff
 
