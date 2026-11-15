@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Brighty app icon in notifications — 2026-11-15
+
+- Added an optional notifier app (`notifier/`): a background-only Swift app built locally with `notifier/build.sh` that posts notifications under the Brighty name and icon. Without it, or when notifications are not allowed, notifications fall back to `osascript`.
+- Added a grayscale app icon drawn with the standard library: two stacked monitors, the light front one with a dark sun, on a dark gradient.
+- 68 unit tests. On hardware, notifications through the built app appeared with the new icon once Brighty was allowed in System Settings → Notifications.
+
 ### Optional SwiftBar menu bar items — 2026-11-15
 
 - Added `swiftbar/brightness.5s.py`: a square SwiftBar item, the size of the Wi-Fi icon, showing the upper half of a sun above the main display's brightness percentage. A click runs the same `brightness.py toggle` as the brightness shortcut.

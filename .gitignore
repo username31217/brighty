@@ -27,3 +27,6 @@ dist/
 *.swp
 *.swo
 *.log
+
+# Locally built notifier app
+notifier/build/

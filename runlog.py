@@ -8,6 +8,8 @@ import time
 from typing import NamedTuple
 
 LOG = Path(__file__).resolve().with_name('.brighty.log')
+# Optional app built by notifier/build.sh: notifications then carry the Brighty name and icon.
+NOTIFIER = Path(__file__).resolve().parent / 'notifier' / 'build' / 'Brighty.app' / 'Contents' / 'MacOS' / 'Brighty'
 LIMIT = 256 * 1024
 # Diagnostics run from Terminal; they print but do not raise a notification.
 QUIET_ACTIONS = {'list', 'status', 'level'}
@@ -36,9 +38,19 @@ def record(script, action, outcome, started, path=None):
 
 
 def notify(title, body, subtitle=''):
-    """Best-effort macOS notification; BRIGHTY_NOTIFY=0 disables it."""
+    """Best-effort macOS notification; BRIGHTY_NOTIFY=0 disables it.
+
+    Uses the Brighty notifier app when it is built and allowed to notify,
+    otherwise falls back to osascript.
+    """
     if sys.platform != 'darwin' or os.environ.get('BRIGHTY_NOTIFY') == '0':
         return
+    if NOTIFIER.exists():
+        try:
+            if subprocess.run([str(NOTIFIER), title, subtitle, body], capture_output=True, timeout=5).returncode == 0:
+                return
+        except (OSError, subprocess.SubprocessError):
+            pass
     script = ('on run argv\n'
               'display notification (item 3 of argv) with title (item 1 of argv) subtitle (item 2 of argv)\n'
               'end run')

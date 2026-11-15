@@ -1,6 +1,7 @@
 from pathlib import Path
 import tempfile
 import unittest
+import unittest.mock
 from unittest.mock import patch
 
 import runlog
@@ -70,7 +71,7 @@ class RunLogTests(unittest.TestCase):
 
     def test_notification_text_is_passed_as_arguments(self):
         with patch.object(runlog.sys, 'platform', 'darwin'), patch.dict('os.environ', {'BRIGHTY_NOTIFY': '1'}), \
-             patch('runlog.subprocess.run') as run:
+             patch.object(runlog, 'NOTIFIER', self.path.with_name('missing')), patch('runlog.subprocess.run') as run:
             self.real_notify('Title "x"', 'Body " & do shell script "y"')
         command = run.call_args.args[0]
         self.assertEqual(command[-3:], ['Title "x"', '', 'Body " & do shell script "y"'])
@@ -80,6 +81,25 @@ class RunLogTests(unittest.TestCase):
         with patch.dict('os.environ', {'BRIGHTY_NOTIFY': '0'}), patch('runlog.subprocess.run') as run:
             self.real_notify('Title', 'Body')
         run.assert_not_called()
+    def test_built_notifier_app_is_preferred(self):
+        app = self.path.with_name('Brighty')
+        app.write_text('')
+        done = unittest.mock.Mock(returncode=0)
+        with patch.object(runlog.sys, 'platform', 'darwin'), patch.dict('os.environ', {'BRIGHTY_NOTIFY': '1'}), \
+             patch.object(runlog, 'NOTIFIER', app), patch('runlog.subprocess.run', return_value=done) as run:
+            self.real_notify('Brightness 50%', 'LG 50%', 'sub')
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0], [str(app), 'Brightness 50%', 'sub', 'LG 50%'])
+
+    def test_notifier_failure_falls_back_to_osascript(self):
+        app = self.path.with_name('Brighty')
+        app.write_text('')
+        denied = unittest.mock.Mock(returncode=2)
+        with patch.object(runlog.sys, 'platform', 'darwin'), patch.dict('os.environ', {'BRIGHTY_NOTIFY': '1'}), \
+             patch.object(runlog, 'NOTIFIER', app), patch('runlog.subprocess.run', return_value=denied) as run:
+            self.real_notify('Title', 'Body')
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_args.args[0][0], '/usr/bin/osascript')
 
 if __name__ == '__main__':
     unittest.main()

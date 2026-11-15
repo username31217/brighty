@@ -145,7 +145,16 @@ python3 brighty.py on
 
 ### Notifications
 
-Every display or brightness change raises a macOS notification describing what happened, for example **Brightness 50%** — "LG 50%, MacBook 50%", **External display on** — "Layout restored. LG brightness set to 50.0% to match the MacBook.", or **External display off**. Failures raise a **Brighty error** notification with the error text; when started from Shortcuts, Shortcuts also shows its own script-error notification. Read-only `list` and `status` do not notify. Set `BRIGHTY_NOTIFY=0` to disable notifications, for example in scripts. Notifications use `osascript` and appear only if macOS allows notifications for it.
+Every display or brightness change raises a macOS notification describing what happened, for example **Brightness 50%** — "LG 50%, MacBook 50%", **External display on** — "Layout restored. LG brightness set to 50.0% to match the MacBook.", or **External display off**. Failures raise a **Brighty error** notification with the error text; when started from Shortcuts, Shortcuts also shows its own script-error notification. Read-only `list`, `status`, and `level` do not notify. Set `BRIGHTY_NOTIFY=0` to disable notifications, for example in scripts.
+
+By default notifications are sent through `osascript` and show the Script Editor icon. To show them under the Brighty name and icon, build the optional notifier app once (requires Xcode or the Command Line Tools):
+
+```sh
+./notifier/build.sh
+open -g notifier/build/Brighty.app --args "Brighty" "" "Notifications are set up."
+```
+
+macOS then asks whether Brighty may send notifications; allow it, or enable Brighty later in System Settings → Notifications. The app is built into the ignored `notifier/build/` folder, has no Dock icon, and only posts one notification per run. If it is missing or not allowed, Brighty falls back to `osascript`. Rebuild it after changing `notifier/make_icon.py`.
 
 Every run of `brighty.py`, `brightness.py`, and `recover_display.py` appends one line with its outcome and duration to `.brighty.log` next to the scripts. The file is ignored by Git, trimmed automatically, and omits `list` output. Use it to see why a keyboard shortcut failed:
 
@@ -189,7 +198,7 @@ The last command may enable other disabled displays. It is not intended for ordi
 python3 -m unittest discover -v
 ```
 
-**66 tests** use fake devices and do not change real displays. They require neither Homebrew utilities nor macOS frameworks and can run on Linux or macOS. GitHub Actions runs these checks on Python 3.10 and 3.14. Real hardware checks are separate and require explicit authorization.
+**68 tests** use fake devices and do not change real displays. They require neither Homebrew utilities nor macOS frameworks and can run on Linux or macOS. GitHub Actions runs these checks on Python 3.10 and 3.14. Real hardware checks are separate and require explicit authorization.
 
 - [Architecture and invariants](ARCHITECTURE.md)
 - [Contributing and adapting to another Mac](CONTRIBUTING.md)
