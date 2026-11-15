@@ -2,11 +2,12 @@
 
 ## Unreleased
 
-### Optional SwiftBar menu bar item — 2026-11-15
+### Optional SwiftBar menu bar items — 2026-11-15
 
-- Added `swiftbar/brighty.5s.py`: a SwiftBar plugin showing the main display's brightness as a sun icon with a percentage. A click runs the same `brightness.py toggle` as the brightness shortcut and refreshes the item.
+- Added `swiftbar/brightness.5s.py`: a square SwiftBar item, the size of the Wi-Fi icon, showing the upper half of a sun above the main display's brightness percentage. A click runs the same `brightness.py toggle` as the brightness shortcut.
+- Added `swiftbar/displays.5s.py`: a square icon showing one rounded monitor, or a stack of two while the external display is on. A click runs the same `brighty.py toggle` as the connection shortcut.
 - Added `brightness.py level` and `main_level()`, which read only the main display and never open DDC when the MacBook is main. `level` does not notify.
-- 61 unit tests. On hardware, the menu bar item was confirmed by eye and clicks toggled the MacBook between 50% and 100% with the external display disconnected; a click with the external display connected has not been observed yet.
+- 66 unit tests. On hardware, an earlier text-based brightness item was confirmed by eye and its clicks toggled the MacBook between 50% and 100% with the external display disconnected; the square icons and the display item click are checked separately.
 
 ### Notifications and remaining intermittent errors — 2026-11-13
 

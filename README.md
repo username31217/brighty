@@ -2,7 +2,7 @@
 
 **Keyboard shortcuts for an external display and hardware brightness on Apple Silicon Macs.**
 
-Brighty disconnects and restores an external display, restores display positions, and switches brightness between 50% and 100%. Run it from Terminal, the built-in macOS Shortcuts app, or an optional free SwiftBar menu bar item. No background service of its own, pip dependencies, or paid apps are required.
+Brighty disconnects and restores an external display, restores display positions, and switches brightness between 50% and 100%. Run it from Terminal, the built-in macOS Shortcuts app, or optional free SwiftBar menu bar items. No background service of its own, pip dependencies, or paid apps are required.
 
 | Action | Suggested shortcut |
 | --- | --- |
@@ -112,19 +112,28 @@ macOS enables Quick Action / Services Menu when a keyboard shortcut is assigned.
 
 The scripts run directly from your checkout. Updating those files updates your local installation immediately; no build or reinstall step is required. Keep the same checkout path to preserve existing shortcut actions.
 
-## Optional menu bar item (SwiftBar)
+## Optional menu bar items (SwiftBar)
 
-[SwiftBar](https://github.com/swiftbar/SwiftBar) can show the main display's brightness in the menu bar as a sun icon with a percentage (for example ☀ 50%). Clicking it runs the same `brightness.py toggle` as **⌃⌥⌘B**, including the notification and the log entry. The item refreshes every 5 seconds and immediately after a click.
+[SwiftBar](https://github.com/swiftbar/SwiftBar) can show two square menu bar items, each the size of the Wi-Fi icon:
+
+| Item | Shows | Click |
+| --- | --- | --- |
+| `swiftbar/brightness.5s.py` | The upper half of a sun above the main display's brightness percentage (100, 50, …) | Same as **⌃⌥⌘B**: `brightness.py toggle` |
+| `swiftbar/displays.5s.py` | One rounded monitor on a stand while only the MacBook screen is active; a stack of two monitors while the external display is on | Same as **⌃⌥⌘M**: `brighty.py toggle` |
+
+Clicks run the same commands as the keyboard shortcuts, including notifications and log entries. Both items refresh every 5 seconds and immediately after a click.
 
 ```sh
 brew install --cask swiftbar
-mkdir -p "$HOME/Library/Application Support/SwiftBar/Plugins"
-ln -sf "/absolute/path/to/brighty/swiftbar/brighty.5s.py" "$HOME/Library/Application Support/SwiftBar/Plugins/brighty.5s.py"
-defaults write com.ameba.SwiftBar PluginDirectory -string "$HOME/Library/Application Support/SwiftBar/Plugins"
+PLUGINS="$HOME/Library/Application Support/SwiftBar/Plugins"
+mkdir -p "$PLUGINS"
+ln -sf "/absolute/path/to/brighty/swiftbar/brightness.5s.py" "$PLUGINS/brightness.5s.py"
+ln -sf "/absolute/path/to/brighty/swiftbar/displays.5s.py" "$PLUGINS/displays.5s.py"
+defaults write com.ameba.SwiftBar PluginDirectory -string "$PLUGINS"
 open -a SwiftBar
 ```
 
-Use a dedicated plugin folder: SwiftBar runs every executable in it. The plugin follows its symlink back to the checkout, so updating the checkout updates the menu bar item. With the MacBook as main display, a refresh only reads its brightness and never sends DDC requests to the external monitor; with the external monitor as main display, it reads DDC under the shared brightness lock. The tooltip explains a dash (–) shown instead of a percentage. To remove the item, delete the symlink; uninstall SwiftBar with `brew uninstall --cask swiftbar`.
+Use a dedicated plugin folder: SwiftBar runs every executable in it, so link only the two plugins, not `menubar.py`. The plugins follow their symlinks back to the checkout, so updating the checkout updates the menu bar. Refreshing only reads state: the brightness item never sends DDC requests while the MacBook is the main display (with the external monitor as main display, it reads DDC under the shared brightness lock), and the display item only runs displayplacer discovery. A dash under the sun or a display with a warning sign means the state could not be read; the tooltip shows why, and clicking still works. Enable SwiftBar's Launch at Login setting to keep the items after a restart. To remove an item, delete its symlink; uninstall SwiftBar with `brew uninstall --cask swiftbar`.
 
 ## Recovery and troubleshooting
 
@@ -180,7 +189,7 @@ The last command may enable other disabled displays. It is not intended for ordi
 python3 -m unittest discover -v
 ```
 
-**61 tests** use fake devices and do not change real displays. They require neither Homebrew utilities nor macOS frameworks and can run on Linux or macOS. GitHub Actions runs these checks on Python 3.10 and 3.14. Real hardware checks are separate and require explicit authorization.
+**66 tests** use fake devices and do not change real displays. They require neither Homebrew utilities nor macOS frameworks and can run on Linux or macOS. GitHub Actions runs these checks on Python 3.10 and 3.14. Real hardware checks are separate and require explicit authorization.
 
 - [Architecture and invariants](ARCHITECTURE.md)
 - [Contributing and adapting to another Mac](CONTRIBUTING.md)
