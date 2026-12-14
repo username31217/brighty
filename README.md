@@ -118,9 +118,9 @@ The optional Brighty app, built locally from `app/`, adds one square menu bar it
 
 | Menu bar icon | Meaning |
 | --- | --- |
-| One monitor with a number | Only the MacBook screen is active; the number is the main display's brightness |
-| Two stacked monitors, number on the front one | The external display is on |
-| A dash instead of the number | Brightness could not be read |
+| One monitor with a number from 0 to 100 | One display is active; the number is its brightness |
+| The monitor split in two, a vertical number in each half | The external display is on; each half shows one display's brightness, in the same left-to-right order as the display arrangement |
+| A dash instead of a number | That display's brightness could not be read |
 
 | Click | Action |
 | --- | --- |
@@ -137,7 +137,7 @@ Build it and start it at login (requires Xcode or the Command Line Tools):
 
 The first notification makes macOS ask whether Brighty may send notifications; allow it, or enable Brighty later in System Settings → Notifications. Until then, notifications fall back to `osascript` with the Script Editor icon. Remove the login item and stop the menu bar item with `./app/login-item.sh remove`.
 
-The app reads state itself and never changes displays directly: every click runs the same Python command as the keyboard shortcut, with its locks, verification, notification, and log entry. It refreshes every 2 seconds, after every click, and whenever macOS reports a display change. With the MacBook as main display, a refresh is one local brightness read without DDC; with the external monitor as main display, it runs `brightness.py level`. The app is built into the ignored `app/build/` folder and runs from the checkout, so keep the checkout path or rerun both commands after moving it. Rebuild after changing `app/Brighty.swift` or `app/make_icon.py`.
+The app reads state itself and never changes displays directly: every click runs the same Python command as the keyboard shortcut, with its locks, verification, notification, and log entry. It reads the MacBook brightness locally every 2 seconds. The external monitor is read over DDC with `brightness.py status` only when its value may have changed: after a click or display change, when the MacBook level changes, when a new entry appears in `.brighty.log` (keyboard shortcuts and Shortcuts runs), and otherwise once a minute, which also picks up changes made with the monitor's own buttons. The app is built into the ignored `app/build/` folder and runs from the checkout, so keep the checkout path or rerun both commands after moving it. Rebuild after changing `app/Brighty.swift` or `app/make_icon.py`.
 
 ## Recovery and troubleshooting
 

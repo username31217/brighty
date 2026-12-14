@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Menu bar icon shows each display's brightness — 2026-12-10
+
+- The menu bar icon is now one large monitor with a short foot and no neck. With one active display it shows that display's brightness from 0 to 100; with the external display on, the screen is split into left and right halves, ordered like the displays, each showing its own brightness vertically.
+- The app reads the external display with `brightness.py status` only after clicks, display changes, MacBook brightness changes, or new `.brighty.log` entries, and at least once a minute, so DDC is not polled every 2 seconds.
+- `Brighty --render-icon PATH LEVELS` now takes a comma-separated level list such as `50,100`.
+
 ### One Brighty menu bar item instead of SwiftBar — 2026-11-15
 
 - The optional Brighty app (`app/`, formerly `notifier/`) now also provides a single square menu bar item: one monitor, or a stack of two while the external display is on, with the brightness percentage on the front screen. Left click runs `brightness.py toggle`; right click runs `brighty.py toggle`; Option-click offers Quit. SwiftBar cannot run an action on right click, so the SwiftBar plugins were removed.

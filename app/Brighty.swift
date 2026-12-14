@@ -7,8 +7,9 @@
 // Brighty TITLE SUBTITLE BODY    Post one notification under the Brighty name
 //                                and icon, then exit. Exit codes: 0 posted,
 //                                1 failed, 2 not allowed, 64 bad usage.
-// Brighty --render-icon PATH LEVEL EXTERNAL
-//                                Write the menu bar icon as a PNG (for review).
+// Brighty --render-icon PATH LEVELS
+//                                Write the menu bar icon as a PNG (for review);
+//                                LEVELS is "54" or "50,100" ("-" for unknown).
 //
 // The app only reads display state itself; every change goes through the
 // Python CLI, which keeps its locks, verification, notifications, and log.
@@ -56,60 +57,69 @@ func postNotification(title: String, subtitle: String, body: String) -> Never {
 
 // MARK: - Icon
 
-/// Square template icon: one monitor, or a stack of two while the external
-/// display is on, with the brightness percentage cut out of the front screen.
-func menuBarIcon(level: Int?, externalOn: Bool) -> NSImage {
+/// Square template icon: one large monitor with the brightness (0–100)
+/// knocked out of its screen. With two active displays the screen is split
+/// by a thin gap into left and right halves, ordered like the displays, each
+/// with its own brightness written vertically.
+func menuBarIcon(levels: [Int?]) -> NSImage {
     let size = NSSize(width: 18, height: 18)
     let image = NSImage(size: size, flipped: true) { _ in
         guard let context = NSGraphicsContext.current?.cgContext else { return false }
         NSColor.black.setFill()
-        let front: NSRect
-        let stand: (neck: NSRect, foot: NSRect)
-        if externalOn {
-            front = NSRect(x: 4.0, y: 4.0, width: 14.0, height: 9.8)
-            let back = NSBezierPath(roundedRect: NSRect(x: 0.0, y: 0.5, width: 13.0, height: 9.3), xRadius: 2.2, yRadius: 2.2)
-            NSColor.black.withAlphaComponent(0.5).setFill()
-            back.fill()
-            // Clear a thin gap around the front monitor so the two read as separate screens.
-            context.setBlendMode(.clear)
-            NSBezierPath(roundedRect: front.insetBy(dx: -1.0, dy: -1.0), xRadius: 3.0, yRadius: 3.0).fill()
-            context.setBlendMode(.normal)
-            NSColor.black.setFill()
-            stand = (NSRect(x: front.midX - 0.8, y: front.maxY, width: 1.6, height: 2.0),
-                     NSRect(x: front.midX - 3.6, y: front.maxY + 1.9, width: 7.2, height: 1.5))
-        } else {
-            front = NSRect(x: 0.5, y: 1.5, width: 17.0, height: 11.8)
-            stand = (NSRect(x: front.midX - 0.8, y: front.maxY, width: 1.6, height: 2.0),
-                     NSRect(x: front.midX - 4.2, y: front.maxY + 1.9, width: 8.4, height: 1.5))
-        }
-        NSBezierPath(roundedRect: front, xRadius: 2.4, yRadius: 2.4).fill()
-        NSBezierPath(rect: stand.neck).fill()
-        NSBezierPath(roundedRect: stand.foot, xRadius: 0.75, yRadius: 0.75).fill()
+        let screen = NSRect(x: 0.5, y: 0.5, width: 17.0, height: 14.0)
+        // A short foot joined directly to the screen, without a neck.
+        NSBezierPath(roundedRect: NSRect(x: 4.5, y: 12.0, width: 9.0, height: 5.5), xRadius: 1.0, yRadius: 1.0).fill()
+        NSBezierPath(roundedRect: screen, xRadius: 2.6, yRadius: 2.6).fill()
 
-        // Percentage knocked out of the screen, shrunk until it fits.
-        let text = level.map { String($0) } ?? "–"
-        let available = front.width - 2.0
-        var fontSize: CGFloat = externalOn ? 8.5 : 10.0
-        var attributes: [NSAttributedString.Key: Any] = [:]
-        var textSize = NSSize.zero
-        repeat {
-            let font = NSFont.systemFont(ofSize: fontSize, weight: .heavy, width: .condensed)
-            attributes = [.font: font, .foregroundColor: NSColor.black]
-            textSize = (text as NSString).size(withAttributes: attributes)
-            fontSize -= 0.25
-        } while textSize.width > available && fontSize > 5
-        context.setBlendMode(.destinationOut)
-        let origin = NSPoint(x: front.midX - textSize.width / 2, y: front.midY - textSize.height / 2)
-        (text as NSString).draw(at: origin, withAttributes: attributes)
-        context.setBlendMode(.normal)
+        let label = { (level: Int?) in level.map { String($0) } ?? "–" }
+        if levels.count < 2 {
+            knockOut(label(levels.first ?? nil), in: screen.insetBy(dx: 1.2, dy: 1.6), vertical: false, context: context)
+        } else {
+            let gap: CGFloat = 1.0
+            context.setBlendMode(.clear)
+            context.fill(CGRect(x: screen.midX - gap / 2, y: screen.minY, width: gap, height: screen.height))
+            context.setBlendMode(.normal)
+            let half = (screen.width - gap) / 2
+            for (index, level) in levels.prefix(2).enumerated() {
+                let x = screen.minX + CGFloat(index) * (half + gap)
+                let area = NSRect(x: x, y: screen.minY, width: half, height: screen.height)
+                knockOut(label(level), in: area.insetBy(dx: 1.4, dy: 1.3), vertical: true, context: context)
+            }
+        }
         return true
     }
     image.isTemplate = true
     return image
 }
 
-func renderIcon(path: String, level: Int?, externalOn: Bool) -> Never {
-    let icon = menuBarIcon(level: level, externalOn: externalOn)
+/// Cut text out of the filled shape, centered in `area` and shrunk until its
+/// glyphs fit. Vertical text reads from bottom to top.
+func knockOut(_ text: String, in area: NSRect, vertical: Bool, context: CGContext) {
+    let length = vertical ? area.height : area.width
+    let thickness = vertical ? area.width : area.height
+    context.textMatrix = .identity
+    context.textPosition = .zero
+    var fontSize: CGFloat = 13
+    var line: CTLine
+    var bounds: CGRect
+    repeat {
+        let font = NSFont.systemFont(ofSize: fontSize, weight: .heavy, width: .condensed)
+        line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
+        bounds = CTLineGetImageBounds(line, context)
+        fontSize -= 0.25
+    } while (bounds.width > length || bounds.height > thickness) && fontSize > 4
+    context.saveGState()
+    context.setBlendMode(.destinationOut)
+    context.translateBy(x: area.midX, y: area.midY)
+    context.scaleBy(x: 1, y: -1)  // the image is flipped; Core Text draws upright
+    if vertical { context.rotate(by: .pi / 2) }
+    context.textPosition = CGPoint(x: -bounds.midX, y: -bounds.midY)
+    CTLineDraw(line, context)
+    context.restoreGState()
+}
+
+func renderIcon(path: String, levels: [Int?]) -> Never {
+    let icon = menuBarIcon(levels: levels)
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 72, pixelsHigh: 72, bitsPerSample: 8,
                                samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -132,35 +142,69 @@ let getBrightness: BrightnessGetter? = displayServices
     .flatMap { dlsym($0, "DisplayServicesGetBrightness") }
     .map { unsafeBitCast($0, to: BrightnessGetter.self) }
 
-struct DisplayState: Equatable {
-    var externalOn: Bool
+struct Screen: Equatable {
+    var name: String
     var level: Int?
-    var mainName: String
 }
 
+/// Active displays from left to right, as arranged in System Settings.
 func activeDisplays() -> [CGDirectDisplayID] {
     var count: UInt32 = 0
     guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return [] }
     var displays = [CGDirectDisplayID](repeating: 0, count: Int(count))
     guard CGGetActiveDisplayList(count, &displays, &count) == .success else { return [] }
-    return Array(displays.prefix(Int(count)))
+    return displays.prefix(Int(count)).sorted { CGDisplayBounds($0).minX < CGDisplayBounds($1).minX }
 }
 
-/// Brightness of the main display, which is what the toggle decides from.
-/// A MacBook main display is read directly; an external one through
-/// `brightness.py level` (DDC under the shared lock), off the main thread.
-func readState() -> DisplayState {
-    let externalOn = activeDisplays().contains { CGDisplayIsBuiltin($0) == 0 }
-    let main = CGMainDisplayID()
-    if CGDisplayIsBuiltin(main) != 0 {
-        var value: Float = 0
-        let level = (getBrightness?(main, &value) == 0 && value.isFinite) ? Int((value * 100).rounded()) : nil
-        return DisplayState(externalOn: externalOn, level: level, mainName: "MacBook")
+func builtinLevel(_ display: CGDirectDisplayID) -> Int? {
+    var value: Float = 0
+    return (getBrightness?(display, &value) == 0 && value.isFinite) ? Int((value * 100).rounded()) : nil
+}
+
+/// External brightness through `brightness.py status`, which validates the
+/// saved display and reads DDC under the shared nonblocking lock.
+func externalLevel() -> Int? {
+    let result = run(["brightness.py", "status"])
+    guard result.status == 0,
+          let json = (try? JSONSerialization.jsonObject(with: Data(result.output.utf8))) as? [String: Any],
+          let levels = json["brightness"] as? [String: Double], let level = levels["LG"] else { return nil }
+    return Int((level * 100).rounded())
+}
+
+/// Reads every active display. The MacBook is a cheap local read on every
+/// refresh. DDC is slow and shares a lock with the hotkeys, so the external
+/// display is read only when something may have changed it: a display change,
+/// a new MacBook level, a new CLI log entry (hotkeys, Shortcuts, clicks), an
+/// explicit request, or once a minute for its own buttons.
+final class StateReader {
+    var external: (display: CGDirectDisplayID, level: Int?, read: Date)?
+    var lastBuiltin: Int?
+    var lastLogChange: Date?
+    let logURL: URL
+
+    init(checkout: URL) { logURL = checkout.appendingPathComponent(".brighty.log") }
+
+    func read(force: Bool = false) -> [Screen] {
+        let logChange = (try? logURL.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        let displays = activeDisplays()
+        let builtin = displays.first { CGDisplayIsBuiltin($0) != 0 }.flatMap(builtinLevel)
+        var stale = force || logChange != lastLogChange || builtin != lastBuiltin
+        lastLogChange = logChange
+        lastBuiltin = builtin
+        return displays.map { display in
+            guard CGDisplayIsBuiltin(display) == 0 else { return Screen(name: "MacBook", level: builtin) }
+            if let cached = external, cached.display == display {
+                let age = Date().timeIntervalSince(cached.read)
+                // Retry a failed read sooner, but not on every 2-second tick.
+                stale = stale || age > 60 || (cached.level == nil && age > 10)
+                if !stale { return Screen(name: "LG", level: cached.level) }
+            }
+            let level = externalLevel() ?? (external?.display == display ? external?.level : nil)
+            external = (display, level, Date())
+            stale = false
+            return Screen(name: "LG", level: level)
+        }
     }
-    let output = run(["brightness.py", "level"]).output
-    let json = (try? JSONSerialization.jsonObject(with: Data(output.utf8))) as? [String: Any]
-    let level = (json?["level"] as? Double).map { Int(($0 * 100).rounded()) }
-    return DisplayState(externalOn: externalOn, level: level, mainName: json?["main"] as? String ?? "external display")
 }
 
 @discardableResult
@@ -186,39 +230,41 @@ func run(_ scriptArguments: [String]) -> (status: Int32, output: String) {
 final class MenuBarController: NSObject {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     let queue = DispatchQueue(label: "brighty.state")
-    var state: DisplayState?
+    let reader = StateReader(checkout: checkout)
+    var screens: [Screen]?
     var busy = false
     var timer: Timer?
 
     override init() {
         super.init()
         guard let button = item.button else { return }
-        button.image = menuBarIcon(level: nil, externalOn: false)
+        button.image = menuBarIcon(levels: [nil])
         button.target = self
         button.action = #selector(clicked)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        refresh()
+        refresh(force: true)
         timer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in self?.refresh() }
         CGDisplayRegisterReconfigurationCallback({ _, _, context in
             let controller = Unmanaged<MenuBarController>.fromOpaque(context!).takeUnretainedValue()
-            DispatchQueue.main.async { controller.refresh() }
+            DispatchQueue.main.async { controller.refresh(force: true) }
         }, Unmanaged.passUnretained(self).toOpaque())
     }
 
-    func refresh() {
+    func refresh(force: Bool = false) {
         queue.async {
-            let state = readState()
-            DispatchQueue.main.async { self.show(state) }
+            let screens = self.reader.read(force: force)
+            DispatchQueue.main.async { self.show(screens) }
         }
     }
 
-    func show(_ newState: DisplayState) {
-        guard newState != state, let button = item.button else { return }
-        state = newState
-        button.image = menuBarIcon(level: newState.level, externalOn: newState.externalOn)
-        let level = newState.level.map { "\($0)%" } ?? "unknown"
-        button.toolTip = "\(newState.mainName) brightness \(level). "
-            + "Left click: toggle 50% / 100%. Right click: turn the external display \(newState.externalOn ? "off" : "on")."
+    func show(_ newScreens: [Screen]) {
+        guard newScreens != screens, let button = item.button else { return }
+        screens = newScreens
+        button.image = menuBarIcon(levels: newScreens.map(\.level))
+        let levels = newScreens.map { "\($0.name) \($0.level.map { "\($0)%" } ?? "unknown")" }
+        let external = newScreens.count > 1
+        button.toolTip = "Brightness: \(levels.joined(separator: ", ")). "
+            + "Left click: toggle 50% / 100%. Right click: turn the external display \(external ? "off" : "on")."
     }
 
     @objc func clicked() {
@@ -229,10 +275,10 @@ final class MenuBarController: NSObject {
         busy = true
         queue.async {
             run([script, "toggle"])  // the CLI notifies and logs the outcome itself
-            let state = readState()
+            let screens = self.reader.read(force: true)
             DispatchQueue.main.async {
                 self.busy = false
-                self.show(state)
+                self.show(screens)
             }
         }
     }
@@ -248,8 +294,8 @@ final class MenuBarController: NSObject {
 
 // MARK: - Entry point
 
-if arguments.first == "--render-icon", arguments.count == 4 {
-    renderIcon(path: arguments[1], level: Int(arguments[2]), externalOn: arguments[3] == "1")
+if arguments.first == "--render-icon", arguments.count == 3 {
+    renderIcon(path: arguments[1], levels: arguments[2].split(separator: ",").map { Int($0) })
 }
 if arguments.count == 3 {
     postNotification(title: arguments[0], subtitle: arguments[1], body: arguments[2])
